@@ -34,7 +34,20 @@ PRESETS = {
     'oled': {'mode': 'dark', 'text': '#E0E0E0', 'title': '#BDBDBD', 'ink': '#E0E0E0', 'paper': '#000000',
              'border': '#555555', 'bw': '1', 'uniform': True, 'other': 'paper', 'roles': {}, 'combo_bw': 0.5},
 }
-PAL_KEYS = ('Palette', 'PalText', 'PalTitle', 'PalInk', 'PalPaper', 'PalBorder', 'PalBorderWidth', 'PalRoles')
+# v0.2.41 (.211): PalBorders=ROLE=style;... - a border style per role on the generated key borders
+# (fg-b cells carry palRole=).  dashPattern counts in stroke widths (draw.io).
+BORDER_STYLES = {
+    'solid': {},
+    'dashed': {'dashed': '1', 'dashPattern': '4 3'},
+    'dotted': {'dashed': '1', 'dashPattern': '1 2'},
+    'longdash': {'dashed': '1', 'dashPattern': '9 4'},
+    'dashdot': {'dashed': '1', 'dashPattern': '6 3 1 3'},
+    'thick': {'strokeWidth': '2'},
+    'thin': {'strokeWidth': '0.5'},
+    'none': {'strokeColor': 'none'},
+}
+PAL_KEYS = ('Palette', 'PalText', 'PalTitle', 'PalInk', 'PalPaper', 'PalBorder', 'PalBorderWidth', 'PalRoles',
+            'PalBorders')
 
 
 def _hex(c):
@@ -68,6 +81,13 @@ def resolve(lay):
     bw = (lay.get('PalBorderWidth') or '').strip()
     if re.fullmatch(r'\d+(\.\d+)?', bw):
         p['bw'] = bw
+    p['borders'] = {}
+    for part in (lay.get('PalBorders') or '').split(';'):
+        if '=' in part:
+            rn, v = part.split('=', 1)
+            v = v.strip().lower()
+            if rn.strip() and v in BORDER_STYLES:
+                p['borders'][rn.strip().upper()] = v
     for part in (lay.get('PalRoles') or '').split(';'):         # NAME=#fill[/#border]
         if '=' not in part:
             continue
@@ -83,8 +103,9 @@ def sig(p):
     if not p:
         return ''
     roles = ','.join(k + ':' + f + ('/' + b if b else '') for k, (f, b) in sorted(p['roles'].items()))
+    bords = ','.join(k + '=' + v for k, v in sorted(p['borders'].items()) if v != 'solid')
     return ('/pal4:' + p['name'] + ':cb' + str(p['combo_bw']) + ':' + ','.join(p[k] for k in ('text', 'title', 'ink', 'paper', 'border'))
-            + ':' + p['bw'] + ':' + roles)
+            + ':' + p['bw'] + ':' + roles + (':b' + bords if bords else ''))
 
 
 # ------------------------------------------------------------------- colours
@@ -409,5 +430,9 @@ def apply(p, out, title_ids=(), src=None):
         st = c.get('style')
         if st:
             badge = CK._badge_sized(M.geo(c)) and not CK._not_badge_style(st)
-            c.set('style', fix_style(p, st, bool((v or '').strip()), title, group_role.get(c.get('parent') or ''),
-                                     badge))
+            st = fix_style(p, st, bool((v or '').strip()), title, group_role.get(c.get('parent') or ''), badge)
+            pr = sget(st, 'palRole')
+            if pr is not None and p['borders'].get(pr.upper()):
+                for k, val in BORDER_STYLES[p['borders'][pr.upper()]].items():
+                    st = sset(st, k, val)
+            c.set('style', st)

@@ -517,7 +517,11 @@ def add_foreground(cfg, ctx, src, root, L, layout, list_on, warn):
         if not is_number(sw):
             sw = '1'
         rot = M.style_get(cell.get('style'), 'rotation', '')
-        root.append(make_cell(f'fg-b{p}', 'fg', BORDER_STYLE + bc + ';strokeWidth=' + sw + ';', '',
+        extra = ''
+        if cfg.palette:                              # v0.2.41 (.211): the key's role, for PalBorders
+            rn = M.style_get(cell.get('style'), 'keyRole', '') or M.style_get(pst, 'keyRole', '')
+            extra = 'palRole=' + rn + ';' if rn not in ('', 'none') else ''
+        root.append(make_cell(f'fg-b{p}', 'fg', BORDER_STYLE + bc + ';strokeWidth=' + sw + ';' + extra, '',
                               g['x'], g['y'], g['w'], g['h'], '' if rot == 'none' else rot))
 
     lists = {'LH': [], 'RH': []}
