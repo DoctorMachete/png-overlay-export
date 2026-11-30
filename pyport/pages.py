@@ -229,6 +229,8 @@ def cap_combo_style(cfg, st):
         st = M.style_set(st, 'textOpacity', cv('textop'))
     if cv('border') != '':
         st = M.style_set(st, 'strokeColor', cv('border'))
+    if cfg.palette:                                  # v0.2.40 (.210): palettes draw the combo border thinner
+        st = M.style_set(st, 'strokeWidth', fmt4(style_num(st, 'strokeWidth', 1) * cfg.palette['combo_bw']))
     return st
 
 

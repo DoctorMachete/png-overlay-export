@@ -19,16 +19,20 @@ import math
 import re
 import urllib.parse
 
+import capkeys as CK
 import combo_pics as CP
+import model as M
 
+# v0.2.40 (.210): combo bubble / list box borders half as wide (combo_bw, pages.cap_combo_style);
+# badges (cells of a badge's size, capkeys' rule) and cells drawn with strokeWidth=0 get no border.
 # v0.2.39 (.209): every role's key opaque in the paper colour (e-ink white, OLED black) unless PalRoles
 # gives it a colour - KeyPeek stacks layers, so a see-through key would show the layer below; a
 # TRNSPRNT key keeps its own opacity=0.  'other' = what non-role fills become (OLED: paper).
 PRESETS = {
     'eink': {'mode': 'light', 'text': '#000000', 'title': '#555555', 'ink': '#000000', 'paper': '#FFFFFF',
-             'border': '#777777', 'bw': '1', 'uniform': True, 'other': 'map', 'roles': {}},
+             'border': '#777777', 'bw': '1', 'uniform': True, 'other': 'map', 'roles': {}, 'combo_bw': 0.5},
     'oled': {'mode': 'dark', 'text': '#E0E0E0', 'title': '#BDBDBD', 'ink': '#E0E0E0', 'paper': '#000000',
-             'border': '#555555', 'bw': '1', 'uniform': True, 'other': 'paper', 'roles': {}},
+             'border': '#555555', 'bw': '1', 'uniform': True, 'other': 'paper', 'roles': {}, 'combo_bw': 0.5},
 }
 PAL_KEYS = ('Palette', 'PalText', 'PalTitle', 'PalInk', 'PalPaper', 'PalBorder', 'PalBorderWidth', 'PalRoles')
 
@@ -79,7 +83,7 @@ def sig(p):
     if not p:
         return ''
     roles = ','.join(k + ':' + f + ('/' + b if b else '') for k, (f, b) in sorted(p['roles'].items()))
-    return ('/pal3:' + p['name'] + ':' + ','.join(p[k] for k in ('text', 'title', 'ink', 'paper', 'border'))
+    return ('/pal4:' + p['name'] + ':cb' + str(p['combo_bw']) + ':' + ','.join(p[k] for k in ('text', 'title', 'ink', 'paper', 'border'))
             + ':' + p['bw'] + ':' + roles)
 
 
@@ -321,7 +325,7 @@ def recolor_raster(p, data):
     return buf.getvalue()
 
 
-def fix_style(p, st, has_text, title, inherited=None):
+def fix_style(p, st, has_text, title, inherited=None, badge=False):
     """inherited: the keyRole of the cell's parent group (v0.2.38: a grouped key's drawn cell often
     has none of its own); it colours only a fill the cell has."""
     role = sget(st, 'keyRole')
@@ -346,7 +350,14 @@ def fix_style(p, st, has_text, title, inherited=None):
     sc = sget(st, 'strokeColor')
     if sc is None and keycell:
         sc = 'default'
-    if sc is not None and sc != 'none':
+    sw0 = sget(st, 'strokeWidth')                    # v0.2.40 (.210): no border stays none, badges have none
+    try:
+        zero = sw0 is not None and float(sw0) == 0
+    except ValueError:
+        zero = False
+    if sc is not None and sc != 'none' and (badge or zero):
+        st = sset(st, 'strokeColor', 'none')
+    elif sc is not None and sc != 'none':
         st = sset(st, 'strokeColor', pal_stroke(p, sc, fill0, role))
         if p['uniform'] and p['bw']:
             st = sset(st, 'strokeWidth', p['bw'])
@@ -397,4 +408,6 @@ def apply(p, out, title_ids=(), src=None):
             c.set('value', fix_html(p, v, text))
         st = c.get('style')
         if st:
-            c.set('style', fix_style(p, st, bool((v or '').strip()), title, group_role.get(c.get('parent') or '')))
+            badge = CK._badge_sized(M.geo(c)) and not CK._not_badge_style(st)
+            c.set('style', fix_style(p, st, bool((v or '').strip()), title, group_role.get(c.get('parent') or ''),
+                                     badge))
