@@ -21,14 +21,13 @@ import urllib.parse
 
 import combo_pics as CP
 
+# v0.2.38 (.208): every role's key transparent (fill none) unless PalRoles gives it a colour; OLED also
+# every other fill (pure black shows through: least power).  'other' = what non-role fills become.
 PRESETS = {
     'eink': {'mode': 'light', 'text': '#000000', 'title': '#555555', 'ink': '#000000', 'paper': '#FFFFFF',
-             'border': '#777777', 'bw': '1', 'uniform': True,
-             'roles': {'NORMAL': '#FFFFFF', 'TRNSPRNT': '#FFFFFF', 'EMPTY': '#FFFFFF', 'PRESSED': '#BBBBBB',
-                       'HOME MAIN': '#EEEEEE', 'MOD TAP': '#DDDDDD', 'LAYER TAP': '#CCCCCC',
-                       'HOLD TAP': '#EEEEEE', 'TAP DANCE': '#FFFFFF', 'SPECIAL': '#CCCCCC'}},
+             'border': '#777777', 'bw': '1', 'uniform': True, 'other': 'map', 'roles': {}},
     'oled': {'mode': 'dark', 'text': '#E0E0E0', 'title': '#BDBDBD', 'ink': '#E0E0E0', 'paper': '#000000',
-             'border': '#4A4A4A', 'bw': '', 'uniform': False, 'roles': {}},
+             'border': '#555555', 'bw': '1', 'uniform': True, 'other': 'none', 'roles': {}},
 }
 PAL_KEYS = ('Palette', 'PalText', 'PalTitle', 'PalInk', 'PalPaper', 'PalBorder', 'PalBorderWidth', 'PalRoles')
 
@@ -38,6 +37,11 @@ def _hex(c):
     if re.fullmatch(r'[0-9a-fA-F]{3}', c):
         c = ''.join(ch * 2 for ch in c)
     return '#' + c.upper() if re.fullmatch(r'[0-9a-fA-F]{6}', c) else ''
+
+
+def _col(c):
+    """A PalRoles colour: none (transparent) or #RRGGBB; '' when neither."""
+    return 'none' if (c or '').strip().lower() in ('none', 'transparent') else _hex(c)
 
 
 def _r(x):
@@ -65,7 +69,7 @@ def resolve(lay):
         rn, v = part.split('=', 1)
         f, _, b = v.partition('/')
         if rn.strip():
-            p['roles'][rn.strip().upper()] = (_hex(f), _hex(b))
+            p['roles'][rn.strip().upper()] = (_col(f), _hex(b))
     return p
 
 
@@ -74,7 +78,7 @@ def sig(p):
     if not p:
         return ''
     roles = ','.join(k + ':' + f + ('/' + b if b else '') for k, (f, b) in sorted(p['roles'].items()))
-    return ('/pal1:' + p['name'] + ':' + ','.join(p[k] for k in ('text', 'title', 'ink', 'paper', 'border'))
+    return ('/pal2:' + p['name'] + ':' + ','.join(p[k] for k in ('text', 'title', 'ink', 'paper', 'border'))
             + ':' + p['bw'] + ':' + roles)
 
 
@@ -150,7 +154,9 @@ def _chromatic(c):
 
 
 def map_fill(p, c):
-    """A fill colour (r, g, b) through the palette (no role)."""
+    """A fill colour (r, g, b) through the palette (no role); 'none' when the preset clears them."""
+    if p['other'] == 'none':
+        return 'none'
     if p['mode'] == 'light':
         v = _r((0.80 + 0.20 * lum(c)) * 15) * 17
         return '#%02X%02X%02X' % (v, v, v)
@@ -229,7 +235,10 @@ def fix_html(p, v, text):
         if c is None:                                   # light-dark(a, b): the light one
             mm = re.search(r'light-dark\(\s*(rgba?\([^)]*\)|#[0-9a-fA-F]+|[a-zA-Z]+)', t)
             c = rgb_of(mm.group(1)) if mm else None
-        return m.group(0) if c is None else m.group(1) + map_fill(p, c)
+        if c is None:
+            return m.group(0)
+        f = map_fill(p, c)
+        return m.group(1) + ('transparent' if f == 'none' else f)
     v = re.sub(r'(?<![-\w])(background-color\s*:\s*)' + _TOK, bg, v)
     v = re.sub(r'(?i)text-shadow\s*:\s*[^;"]*', 'text-shadow: none', v)
     return v
@@ -311,9 +320,13 @@ def recolor_raster(p, data):
     return buf.getvalue()
 
 
-def fix_style(p, st, has_text, title):
+def fix_style(p, st, has_text, title, inherited=None):
+    """inherited: the keyRole of the cell's parent group (v0.2.38: a grouped key's drawn cell often
+    has none of its own); it colours only a fill the cell has."""
     role = sget(st, 'keyRole')
     keycell = role is not None and not _style_has(st, 'group') and not _style_has(st, 'text')
+    if role is None:
+        role = inherited
     for k, v in (('glass', '0'), ('shadow', '0')):
         if sget(st, k) is not None:
             st = sset(st, k, v)
@@ -347,20 +360,14 @@ def fix_style(p, st, has_text, title):
 
 
 def with_roles(p, roles):
-    """p with a colour for every role of the roles tab it has none for (LoadRoles' roles): the
-    swatch's gradient colour when it has one, else its fill, through the palette; the border
-    p's own (the keys' borders are the generated ones, the same on every key)."""
+    """p with every role of the roles tab (LoadRoles' roles) that PalRoles leaves out made
+    transparent (v0.2.38: fill none), with p's border."""
     q = dict(p)
     q['roles'] = dict(p['roles'])
-    for rn, r in roles.items():
+    for rn in roles:
         k = rn.upper()
-        if k in q['roles']:
-            continue
-        c = rgb_of(r['grad']) if r['grad'] != 'none' else None
-        if c is None:
-            c = rgb_of(r['fill'])
-        if c is not None:
-            q['roles'][k] = (map_fill(p, c), p['border'])
+        if k not in q['roles']:
+            q['roles'][k] = ('none', p['border'])
     return q
 
 
@@ -373,6 +380,11 @@ def apply(p, out, title_ids=(), src=None):
         import layout as LY
         p = with_roles(p, LY.load_roles(src, [])[0])
     title_ids = set(title_ids)
+    group_role = {}
+    for c in out.iter('mxCell'):
+        st = c.get('style') or ''
+        if _style_has(st, 'group') and sget(st, 'keyRole') is not None:
+            group_role[c.get('id') or ''] = sget(st, 'keyRole')
     for c in out.iter('mxCell'):
         cid = c.get('id') or ''
         if cid.startswith('fg-c') or cid.startswith('fg-list-'):
@@ -384,4 +396,4 @@ def apply(p, out, title_ids=(), src=None):
             c.set('value', fix_html(p, v, text))
         st = c.get('style')
         if st:
-            c.set('style', fix_style(p, st, bool((v or '').strip()), title))
+            c.set('style', fix_style(p, st, bool((v or '').strip()), title, group_role.get(c.get('parent') or '')))
