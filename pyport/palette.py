@@ -21,13 +21,14 @@ import urllib.parse
 
 import combo_pics as CP
 
-# v0.2.38 (.208): every role's key transparent (fill none) unless PalRoles gives it a colour; OLED also
-# every other fill (pure black shows through: least power).  'other' = what non-role fills become.
+# v0.2.39 (.209): every role's key opaque in the paper colour (e-ink white, OLED black) unless PalRoles
+# gives it a colour - KeyPeek stacks layers, so a see-through key would show the layer below; a
+# TRNSPRNT key keeps its own opacity=0.  'other' = what non-role fills become (OLED: paper).
 PRESETS = {
     'eink': {'mode': 'light', 'text': '#000000', 'title': '#555555', 'ink': '#000000', 'paper': '#FFFFFF',
              'border': '#777777', 'bw': '1', 'uniform': True, 'other': 'map', 'roles': {}},
     'oled': {'mode': 'dark', 'text': '#E0E0E0', 'title': '#BDBDBD', 'ink': '#E0E0E0', 'paper': '#000000',
-             'border': '#555555', 'bw': '1', 'uniform': True, 'other': 'none', 'roles': {}},
+             'border': '#555555', 'bw': '1', 'uniform': True, 'other': 'paper', 'roles': {}},
 }
 PAL_KEYS = ('Palette', 'PalText', 'PalTitle', 'PalInk', 'PalPaper', 'PalBorder', 'PalBorderWidth', 'PalRoles')
 
@@ -78,7 +79,7 @@ def sig(p):
     if not p:
         return ''
     roles = ','.join(k + ':' + f + ('/' + b if b else '') for k, (f, b) in sorted(p['roles'].items()))
-    return ('/pal2:' + p['name'] + ':' + ','.join(p[k] for k in ('text', 'title', 'ink', 'paper', 'border'))
+    return ('/pal3:' + p['name'] + ':' + ','.join(p[k] for k in ('text', 'title', 'ink', 'paper', 'border'))
             + ':' + p['bw'] + ':' + roles)
 
 
@@ -155,8 +156,8 @@ def _chromatic(c):
 
 def map_fill(p, c):
     """A fill colour (r, g, b) through the palette (no role); 'none' when the preset clears them."""
-    if p['other'] == 'none':
-        return 'none'
+    if p['other'] == 'paper':
+        return p['paper']
     if p['mode'] == 'light':
         v = _r((0.80 + 0.20 * lum(c)) * 15) * 17
         return '#%02X%02X%02X' % (v, v, v)
@@ -360,14 +361,14 @@ def fix_style(p, st, has_text, title, inherited=None):
 
 
 def with_roles(p, roles):
-    """p with every role of the roles tab (LoadRoles' roles) that PalRoles leaves out made
-    transparent (v0.2.38: fill none), with p's border."""
+    """p with every role of the roles tab (LoadRoles' roles) that PalRoles leaves out in the
+    paper colour (v0.2.39: opaque; v0.2.38 made them transparent), with p's border."""
     q = dict(p)
     q['roles'] = dict(p['roles'])
     for rn in roles:
         k = rn.upper()
         if k not in q['roles']:
-            q['roles'][k] = ('none', p['border'])
+            q['roles'][k] = (p['paper'], p['border'])
     return q
 
 
