@@ -151,6 +151,10 @@ def lay_apply(cfg, lay):
     cfg.render_ring = first_num(lay["RenderRings"], 1) != 0
     cfg.render_ao = lay_num(lay.get("RenderAO", "0"), 0, 5, "0")      # v0.2.26 (.194); v0.2.30 (.195): to 5
     cfg.cap_pos, cfg.lay_roles = lay["pos"], lay["roles"]
+    import palette as PAL                                                  # v0.2.37 (.207)
+    cfg.palette = PAL.resolve(lay) if st == "drawio" else None
+    cfg.sh_opacity_lay = cap_opt_num(lay.get("ShadowOpacity", ""), 0, 100)
+    cfg.sh_opacity = to_num(cfg.sh_opacity_lay) if cfg.sh_opacity_lay != "" else cfg.sh_opacity_ini
     return cfg
 
 
@@ -449,6 +453,13 @@ def _s(v):
 
 
 def render_style_tag(cfg, shapes):
+    """v0.2.37 (.207): + the palette and the layout's own shadow opacity, when set."""
+    import palette as PAL
+    return (_render_style_tag(cfg, shapes) + PAL.sig(cfg.palette)
+            + ("/sh" + cfg.sh_opacity_lay if cfg.sh_opacity_lay != "" else ""))
+
+
+def _render_style_tag(cfg, shapes):
     cv = cfg.combo_val
     if not cfg.caps_like():
         dtag = "drawio"

@@ -22,7 +22,10 @@ LAY_DEF = {"TextUp": "0",
            "CapBadgeTop": "", "CapBadgeBottom": "", "CapBadgeBorder": "", "CapBadgeOpacity": "100",
            "CapBadgeRadius": "", "CapBadgeDepth": "60", "CapBadgeOutline": "0",
            "RenderLight": "lamp", "RenderShape": "real", "RenderShading": "100", "RenderHighlights": "100",
-           "RenderKeyText": "", "RenderRings": "1", "RenderAO": "0"}
+           "RenderKeyText": "", "RenderRings": "1", "RenderAO": "0",
+           # v0.2.37 (.207): screen palettes (draw.io layouts) and the layout's own shadow opacity
+           "Palette": "", "PalText": "", "PalTitle": "", "PalInk": "", "PalPaper": "", "PalBorder": "",
+           "PalBorderWidth": "", "PalRoles": "", "ShadowOpacity": ""}
 LAY_GROUPS = [
     ("textup", "drawio caps render", ["TextUp"]),
     ("caps", "caps render", ["CapEdgeOnTop", "CapDish", "CapDishVariation", "CapLegendShape", "CapGlass",
@@ -34,7 +37,10 @@ LAY_GROUPS = [
                                       "ComboTextOpacity", "ComboBorder", "ComboOutline"]),
     ("render", "render", ["RenderLight", "RenderShape", "RenderShading", "RenderHighlights",
                           "RenderKeyText", "RenderRings", "RenderAO"]),
-    ("pos", "render", [])]
+    ("pos", "render", []),
+    ("palette", "drawio", ["Palette", "PalText", "PalTitle", "PalInk", "PalPaper", "PalBorder", "PalBorderWidth",
+                           "PalRoles"]),
+    ("shadow", "drawio caps render", ["ShadowOpacity"])]
 
 
 def _opt(v, lo, hi, dflt):
@@ -70,6 +76,9 @@ class Cfg:
         self.sh_angle = to_num(r("shadow", "Angle", 45))
         self.sh_blur = to_num(r("shadow", "Blur", 12))
         self.sh_opacity = to_num(r("shadow", "Opacity", 50))
+        self.sh_opacity_ini = self.sh_opacity          # v0.2.37: a layout's ShadowOpacity wins (lay_apply)
+        self.sh_opacity_lay = ""
+        self.palette = None                            # v0.2.37: palette.resolve(layout) (draw.io only)
         self.sh_colour = r("shadow", "Colour", "505050")
         self.sh_on_bg = first_num(r("shadow", "OnBackground", "0"), 0) != 0
         self.sh_fullkeys = first_num(r("shadow", "FullKeys", "1"), 1) != 0

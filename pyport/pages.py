@@ -917,6 +917,8 @@ def build_page_doc(cfg, ctx, L, layout, role, warn, src):
             label_fractions(src, out, L['id'])       # .165: the fractions draw.io drops
         import capkeys as CK
         CK.apply_effects(out, warn)                  # v0.2.31 (.198): overlay_export_effects= on any label
+        import palette as PAL
+        PAL.apply(cfg.palette, out, (), src)                  # v0.2.37 (.207): screen palette
         ctx.fonts.normalise(out, set())
         return out
     grp = make_cell('fg', '1', 'group;fillColor=none;', '', MARGIN, MARGIN, GRP_W, GRP_H)
@@ -947,6 +949,8 @@ def build_page_doc(cfg, ctx, L, layout, role, warn, src):
                 c.set('value', set_html_text(c.get('value') or '', mirror_title(tt)))
     import capkeys as CK
     CK.apply_effects(out, warn)                      # v0.2.31 (.198)
+    import palette as PAL
+    PAL.apply(cfg.palette, out, {c.get('id') for c in title_cells}, src)     # v0.2.37 (.207)
     ctx.fonts.normalise(out, {c.get('id') for c in title_cells})
     return out
 
