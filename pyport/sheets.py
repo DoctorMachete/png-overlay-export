@@ -55,6 +55,34 @@ def cheatsheet_idx(spec):
     return {c['idx']: True for row in parse_grid(spec) for c in row}
 
 
+def ext_grid(cfg, layer_idx):
+    """v0.2.43 (.214): the extended sheet's grid - the layers in order (0, 1, 2 ...) in rows of 8 x 4
+    or 6 x 5 ([cheatsheet] ExtLayout); slots past the last layer stay empty ('idx' None), layers past
+    the last slot are left out."""
+    cols, rows = (6, 5) if cfg.es_layout == '6x5' else (8, 4)
+    order = sorted(layer_idx)[:cols * rows]
+    return [[{'idx': order[r * cols + c] if r * cols + c < len(order) else None, 'legend': False}
+             for c in range(cols)] for r in range(rows)]
+
+
+def ext_idx(cfg, layers):
+    """The layer indices the extended sheet shows (empty when it is off)."""
+    if not cfg.es_on:
+        return {}
+    return {c['idx']: True for row in ext_grid(cfg, [L['idx'] for L in layers]) for c in row
+            if c['idx'] is not None}
+
+
+def es_img_out(cfg):
+    """The extended sheet's file: [cheatsheet] ExtImagePath with the folder suffix (as CsImgFor)."""
+    p, sx = cfg.es_imgpath, cfg.out_sfx()
+    if sx == '' or p == '':
+        return p
+    d, name = os.path.split(p.replace('/', '\\'))
+    stem, ext = (name.rsplit('.', 1) + [''])[:2] if '.' in name else (name, '')
+    return (d + '\\' if d else '') + stem + sx + ('.' + ext if ext else '')
+
+
 def _abs(cfg, p):
     """A path as the script resolves it: relative = from the script's folder (its working dir)."""
     return p if (re.match(r'^([A-Za-z]:|\\|/)', p) or p == '') else os.path.join(cfg.base_dir, p)
@@ -183,17 +211,23 @@ def render_legend(cfg, ctx, src, export, raw_dir, box, pad_r, pad_b, version, fo
 
 
 # ----------------------------------------------------------- the cheat sheet
-def build_cheatsheet(cfg, grid, legend_png, warn):
+def build_cheatsheet(cfg, grid, legend_png, warn, ext=False):
     """BuildCheatsheet: the montage of the grid's layers (each scaled by Zoom / Scale), the legend
-    over starred cells.  Returns {'w', 'h'} or '' when no listed layer has a PNG."""
-    if cfg.cs_imgpath == '':
-        raise M.Die('Cheat-sheet image path is empty. Set [cheatsheet] ImagePath.')
+    over starred cells.  Returns {'w', 'h'} or '' when no listed layer has a PNG.  v0.2.43 (.214):
+    ext=True builds the extended sheet (its own zoom, padding, file; cells with idx None empty)."""
+    zoom, padh, padv = (cfg.es_zoom, cfg.es_padh, cfg.es_padv) if ext else (cfg.cs_zoom, cfg.cs_padh, cfg.cs_padv)
+    what = 'extended sheet' if ext else 'cheat-sheet'
+    if (cfg.es_imgpath if ext else cfg.cs_imgpath) == '':
+        raise M.Die('Extended-sheet image path is empty. Set [cheatsheet] ExtImagePath.' if ext
+                    else 'Cheat-sheet image path is empty. Set [cheatsheet] ImagePath.')
     cs_dir = cfg.out_dir('cheatsheet') if cfg.combo_list_cs != cfg.combo_list_fg else cfg.out_dir('foreground')
     quiet = cfg.combo_list_cs == cfg.combo_list_fg and cfg.cs_quiet_shadow()
-    csk = to_num(cfg.cs_zoom) / to_num(cfg.scale)
+    csk = to_num(zoom) / to_num(cfg.scale)
     bmp, cw, ch, missing = {}, 0, 0, []
     for r, row in enumerate(grid):
         for c, cell in enumerate(row):
+            if cell['idx'] is None:                      # v0.2.43: an empty slot of the extended sheet
+                continue
             f = os.path.join(cs_dir, f"{cell['idx']}.png")
             if quiet:
                 qf = os.path.join(cfg.out_dir('cheatsheet'), f"{cell['idx']}.png")
@@ -207,27 +241,27 @@ def build_cheatsheet(cfg, grid, legend_png, warn):
             bmp[(r, c)] = b
             cw, ch = max(cw, b.shape[1]), max(ch, b.shape[0])
     if not bmp:
-        warn.append('cheat-sheet not written - none of the listed layers have a rendered PNG yet.')
+        warn.append(what + ' not written - none of the listed layers have a rendered PNG yet.')
         return ''
     if missing:
         seen = list(dict.fromkeys(missing))
-        warn.append('cheat-sheet left gaps for layer(s) ' + ', '.join(map(str, seen))
+        warn.append(what + ' left gaps for layer(s) ' + ', '.join(map(str, seen))
                     + ' - not drawn yet, or skipped above for a key-layout problem.')
     rows, cols = len(grid), len(grid[0])
     scw, sch = max(1, M.round_ahk(cw * csk)), max(1, M.round_ahk(ch * csk))
-    img_w = M.round_ahk(cols * scw + (cols - 1) * cfg.cs_padh)
-    img_h = M.round_ahk(rows * sch + (rows - 1) * cfg.cs_padv)
+    img_w = M.round_ahk(cols * scw + (cols - 1) * padh)
+    img_h = M.round_ahk(rows * sch + (rows - 1) * padv)
     canvas = np.zeros((img_h, img_w, 4), np.uint8)
     leg = IM.load(legend_png) if (legend_png and os.path.exists(legend_png)) else None
     for r, row in enumerate(grid):
         for c, cell in enumerate(row):
             if (r, c) not in bmp:
                 continue
-            dx, dy = M.round_ahk(c * (scw + cfg.cs_padh)), M.round_ahk(r * (sch + cfg.cs_padv))
+            dx, dy = M.round_ahk(c * (scw + padh)), M.round_ahk(r * (sch + padv))
             _draw(canvas, bmp[(r, c)], dx, dy, scw, sch)
             if cell['legend'] and leg is not None:
                 _draw(canvas, leg, dx, dy, scw, sch)
-    out = _abs(cfg, cs_img_out(cfg)).replace('\\', os.sep)
+    out = _abs(cfg, es_img_out(cfg) if ext else cs_img_out(cfg)).replace('\\', os.sep)
     if os.path.dirname(out):
         os.makedirs(os.path.dirname(out), exist_ok=True)
     IM.save(canvas, out)

@@ -24,7 +24,7 @@ import images as IM, render_shade as RS, shade as SH, keys as K, legend3d as L3,
 import capkeys as CK
 from util import to_num
 
-VERSION = 'py-0.2.42 (2025-07-30.148)'
+VERSION = 'py-0.2.43 (2025-07-30.148)'
 
 
 # ---------------------------------------------------------------- reporting
@@ -441,8 +441,9 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
     raw_dir = cfg.out_dir('_raw')
     os.makedirs(raw_dir, exist_ok=True)
 
-    cs_idx = S.cheatsheet_idx(cfg.cs_grid) if split_cs else {}
-    cs_grid = S.cheatsheet_idx(cfg.cs_grid) if cfg.cs_quiet_shadow() else {}
+    es_idx = S.ext_idx(cfg, layers)                      # v0.2.43 (.214): the extended sheet's layers
+    cs_idx = {**S.cheatsheet_idx(cfg.cs_grid), **es_idx} if split_cs else {}
+    cs_grid = {**S.cheatsheet_idx(cfg.cs_grid), **es_idx} if cfg.cs_quiet_shadow() else {}
     total = len(layers) * (3 if cfg.glass_bg_split() else 2) + sum(1 for L in layers if L['idx'] in cs_idx)
     done, box = 0, None
     cache_sec = 'cache' + osx
@@ -553,6 +554,13 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
                 warn.append("cheat-sheet: a layer is starred for the legend overlay but no group as wide as "
                             f"layer 0's was found on the '{cfg.cs_legtab}' tab")
             cs_info = S.build_cheatsheet(cfg, grid, legend_png if need else '', warn)
+    es_info = ''
+    if cfg.es_on:                                    # v0.2.43 (.214): the extended sheet
+        egrid = S.ext_grid(cfg, [L['idx'] for L in layers])
+        touched = any(c['idx'] in selected for row in egrid for c in row)
+        if touched or not os.path.exists(S._abs(cfg, S.es_img_out(cfg))):
+            ui.say('Building the extended sheet...', 99)
+            es_info = S.build_cheatsheet(cfg, egrid, '', warn, ext=True)
 
     rl = LY.load_role_layers(cfg, osx)
     if rl & selected:
@@ -596,6 +604,8 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
             + f' in {run_time(el)}' + ('' if all_run else ' ' + wtxt) + f', {cw + pr} x {ch + pb} px, {fgd}')
     if cs_info:
         line += '\n    cheat sheet ' + S.cs_img_out(cfg)
+    if es_info:                                      # v0.2.43 (.214)
+        line += '\n    extended sheet ' + S.es_img_out(cfg)
     if bak_zip:
         line += f'\n    backup of {bak_n} layer(s): {bak_zip}'
     line += ''.join('\n    - ' + w for w in warn)
@@ -620,6 +630,8 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
         msg += '\n\nAll layers on one sheet:\n' + mosaic
     if cs_info:
         msg += f"\n\nCheat sheet: {cs_info['w']} x {cs_info['h']} px\n{S.cs_img_out(cfg)}"
+    if es_info:                                      # v0.2.43 (.214)
+        msg += f"\n\nExtended sheet: {es_info['w']} x {es_info['h']} px\n{S.es_img_out(cfg)}"
     if warn:
         msg += f'\n\n{len(warn)} warning(s):\n' + ''.join(f'  - {w}\n' for w in warn)
     return msg, line, warn, total, mir_n, used

@@ -119,6 +119,13 @@ class Cfg:
         self.cs_padv = to_num(r("cheatsheet", "PadV", 2))
         self.cs_legtab = r("cheatsheet", "LegendTab", "legend")
         self.cs_imgpath = r("cheatsheet", "ImagePath", "")
+        # v0.2.43 (.214): the extended sheet - every layer in order on an 8 x 4 or 6 x 5 grid, no legend
+        self.es_on = r("cheatsheet", "Extended", "0").strip() == "1"
+        self.es_layout = r("cheatsheet", "ExtLayout", "8x4").strip().lower().replace(" ", "")
+        self.es_zoom = to_num(r("cheatsheet", "ExtZoom", 1))
+        self.es_padh = to_num(r("cheatsheet", "ExtPadH", 10))
+        self.es_padv = to_num(r("cheatsheet", "ExtPadV", 10))
+        self.es_imgpath = r("cheatsheet", "ExtImagePath", "keymap_extended_sheet.png")
         if '\\' not in self.src_drawio and '/' not in self.src_drawio:
             self.src_drawio = os.path.join(self.base_dir, self.src_drawio)
         if self.json_name and '\\' not in self.json_name and '/' not in self.json_name:
@@ -180,7 +187,7 @@ class Cfg:
 
     def cs_quiet_shadow(self):
         return (self.key_style == "render" and not self.render_ring and self.sh_fullkeys
-                and self.cs_grid.strip() != "")
+                and (self.cs_grid.strip() != "" or self.es_on))          # v0.2.43: or the extended sheet
 
     def render_roles(self, idx=None, cs_idx=None):
         if self.combo_list_cs == self.combo_list_fg:
