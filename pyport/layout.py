@@ -456,7 +456,8 @@ def render_style_tag(cfg, shapes):
     """v0.2.37 (.207): + the palette and the layout's own shadow opacity, when set."""
     import palette as PAL
     return (_render_style_tag(cfg, shapes) + PAL.sig(cfg.palette)
-            + ("/sh" + cfg.sh_opacity_lay if cfg.sh_opacity_lay != "" else ""))
+            + ("/sh" + cfg.sh_opacity_lay if cfg.sh_opacity_lay != "" else "")
+            + ("/fc" if cfg.fixed_canvas else ""))                      # v0.2.42 (.213)
 
 
 def _render_style_tag(cfg, shapes):

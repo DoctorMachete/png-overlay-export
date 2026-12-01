@@ -24,7 +24,7 @@ import images as IM, render_shade as RS, shade as SH, keys as K, legend3d as L3,
 import capkeys as CK
 from util import to_num
 
-VERSION = 'py-0.2.41 (2025-07-30.148)'
+VERSION = 'py-0.2.42 (2025-07-30.148)'
 
 
 # ---------------------------------------------------------------- reporting
@@ -264,6 +264,22 @@ def layer_pass1(C, idx, jobs):
     return ext, warn
 
 
+def fixed_canvas_box(cfg, raw_dir, layers, cs_idx):
+    """v0.2.42 (.213): the whole export frame as the crop box - a raw page's own size when one is
+    there (every page draws the same frame), else draw.io's: ceil(frame x scale) + 2."""
+    for L in layers:
+        for role in cfg.render_roles(L['idx'], cs_idx):
+            f = os.path.join(raw_dir, f"{role}_{L['idx']}.png")
+            if os.path.exists(f):
+                from PIL import Image
+                with Image.open(f) as im:
+                    w, h = im.size
+                return {'x1': 0, 'y1': 0, 'x2': w - 1, 'y2': h - 1}
+    w = math.ceil((M.GRP_W + 2 * M.FRAME_PAD) * cfg.scale) + 2
+    h = math.ceil((M.GRP_H + 2 * M.FRAME_PAD) * cfg.scale) + 2
+    return {'x1': 0, 'y1': 0, 'x2': w - 1, 'y2': h - 1}
+
+
 def layer_pass2(C, idx, box, pr, pb, o):
     """Pass 2 for one layer: its background / foreground (and cheat-sheet copy), the
     testalignment copies, its mirrored layer.  o: raw_dir, ta_dir, split_cs, in_cs, in_grid,
@@ -474,7 +490,9 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
             warn.append('the cheat sheet is being rendered separately from the overlay, which changes the shared '
                         'box every layer is cropped to. Run once with "All" so the unselected layers are rebuilt '
                         'against it.')
-        if not full:
+        mode = 'frame' if cfg.fixed_canvas else ''      # v0.2.42 (.213): the box's crop mode
+        same_mode = cfg.ini.read(cache_sec, 'boxmode', '') == mode
+        if not full and same_mode:
             prev = LY.box_parse(cfg.ini.read(cache_sec, 'box', ''))
             if prev is None and os.path.exists(os.path.join(raw_dir, 'box.txt')):
                 prev = LY.box_parse(open(os.path.join(raw_dir, 'box.txt'), encoding='utf-8-sig').read())
@@ -482,7 +500,13 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
                 box = LY.union_box(box, prev)
         if not box:
             raise M.Die('Every layer rendered blank. Check that the source groups actually contain artwork.')
+        if cfg.fixed_canvas:                            # v0.2.42 (.213): the whole frame, the same for all
+            box = fixed_canvas_box(cfg, raw_dir, layers, cs_idx)
+        elif not full and not same_mode:
+            warn.append('the fixed canvas was switched off: export every layer once so they all get the '
+                        'content crop again.')
         cfg.ini.write(LY.box_str(box), cache_sec, 'box')
+        cfg.ini.write(mode, cache_sec, 'boxmode')
         cw, ch = box['x2'] - box['x1'] + 1, box['y2'] - box['y1'] + 1
         ui.say(f'Common content box: {cw} x {ch} px\ncasting shadows', 66)
         pr, pb = IM.shadow_pad(cfg)

@@ -127,6 +127,9 @@ class Cfg:
         self.backup_layers = layer_spec_norm(r("export", "BackupLayers", "0-31"))
         self.mosaic_sheet = r("export", "MosaicSheet", "0").strip() == "1"
         self.debug_export = r("export", "Debug", "0").strip() == "1"
+        # v0.2.42 (.213): every layout cropped to the same fixed canvas (the whole export frame), so all
+        # PNGs have one size and the board sits at the same pixels in every layout
+        self.fixed_canvas = r("export", "FixedCanvas", "0").strip() == "1"
         # v0.2.34 (.200): the page cache (pagecache.py); PageCache=0 off, PageCacheMB its size cap
         self.page_cache = r("export", "PageCache", "1").strip() != "0"
         self.page_cache_mb = max(50, int(first_num(r("export", "PageCacheMB", "1000"), 1000)))
