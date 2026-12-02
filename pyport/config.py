@@ -25,7 +25,7 @@ LAY_DEF = {"TextUp": "0",
            "RenderKeyText": "", "RenderRings": "1", "RenderAO": "0",
            # v0.2.37 (.207): screen palettes (draw.io layouts) and the layout's own shadow opacity
            "Palette": "", "PalText": "", "PalTitle": "", "PalInk": "", "PalPaper": "", "PalBorder": "",
-           "PalBorderWidth": "", "PalRoles": "", "PalBorders": "", "ShadowOpacity": ""}
+           "PalBorderWidth": "", "PalRoles": "", "PalBorders": "", "PalDarken": "", "ShadowOpacity": ""}
 LAY_GROUPS = [
     ("textup", "drawio caps render", ["TextUp"]),
     ("caps", "caps render", ["CapEdgeOnTop", "CapDish", "CapDishVariation", "CapLegendShape", "CapGlass",
@@ -39,7 +39,7 @@ LAY_GROUPS = [
                           "RenderKeyText", "RenderRings", "RenderAO"]),
     ("pos", "render", []),
     ("palette", "drawio", ["Palette", "PalText", "PalTitle", "PalInk", "PalPaper", "PalBorder", "PalBorderWidth",
-                           "PalRoles", "PalBorders"]),
+                           "PalRoles", "PalBorders", "PalDarken"]),
     ("shadow", "drawio caps render", ["ShadowOpacity"])]
 
 

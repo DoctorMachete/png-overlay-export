@@ -31,6 +31,11 @@ import model as M
 PRESETS = {
     'eink': {'mode': 'light', 'text': '#000000', 'title': '#555555', 'ink': '#000000', 'paper': '#FFFFFF',
              'border': '#777777', 'bw': '1', 'uniform': True, 'other': 'map', 'roles': {}, 'combo_bw': 0.5},
+    # v0.2.44 (.215): e-ink as above, for a LilyGo T5 (960 x 540): every layer PNG fitted into
+    # 960 x 540 and the backgrounds darkened by PalDarken % here (the device can't afford it live)
+    'eink_t5': {'mode': 'light', 'text': '#000000', 'title': '#555555', 'ink': '#000000', 'paper': '#FFFFFF',
+                'border': '#777777', 'bw': '1', 'uniform': True, 'other': 'map', 'roles': {}, 'combo_bw': 0.5,
+                'target': (960, 540)},
     'oled': {'mode': 'dark', 'text': '#E0E0E0', 'title': '#BDBDBD', 'ink': '#E0E0E0', 'paper': '#000000',
              'border': '#555555', 'bw': '1', 'uniform': True, 'other': 'paper', 'roles': {}, 'combo_bw': 0.5},
 }
@@ -47,7 +52,7 @@ BORDER_STYLES = {
     'none': {'strokeColor': 'none'},
 }
 PAL_KEYS = ('Palette', 'PalText', 'PalTitle', 'PalInk', 'PalPaper', 'PalBorder', 'PalBorderWidth', 'PalRoles',
-            'PalBorders')
+            'PalBorders', 'PalDarken')
 
 
 def _hex(c):
@@ -68,7 +73,7 @@ def _r(x):
 
 def resolve(lay):
     """The layout's palette (a dict) or None: preset + PalText / … overrides + PalRoles lines."""
-    name = (lay.get('Palette') or '').strip().lower().replace('-', '')
+    name = (lay.get('Palette') or '').strip().lower().replace('-', '').replace(' ', '')
     if name not in PRESETS:
         return None
     p = dict(PRESETS[name])
@@ -78,6 +83,8 @@ def resolve(lay):
         h = _hex(lay.get(k, ''))
         if h:
             p[f] = h
+    dk = (lay.get('PalDarken') or '').strip()          # v0.2.44: the backgrounds' darkening, % (T5)
+    p['darken'] = max(0, min(100, int(float(dk)))) if re.fullmatch(r'\d+(\.\d+)?', dk) else 40
     bw = (lay.get('PalBorderWidth') or '').strip()
     if re.fullmatch(r'\d+(\.\d+)?', bw):
         p['bw'] = bw
@@ -104,8 +111,9 @@ def sig(p):
         return ''
     roles = ','.join(k + ':' + f + ('/' + b if b else '') for k, (f, b) in sorted(p['roles'].items()))
     bords = ','.join(k + '=' + v for k, v in sorted(p['borders'].items()) if v != 'solid')
+    t5 = (':t%dx%d:d%d' % (p['target'] + (p['darken'],))) if p.get('target') else ''
     return ('/pal4:' + p['name'] + ':cb' + str(p['combo_bw']) + ':' + ','.join(p[k] for k in ('text', 'title', 'ink', 'paper', 'border'))
-            + ':' + p['bw'] + ':' + roles + (':b' + bords if bords else ''))
+            + ':' + p['bw'] + ':' + roles + (':b' + bords if bords else '') + t5)
 
 
 # ------------------------------------------------------------------- colours

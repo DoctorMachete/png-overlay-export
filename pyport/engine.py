@@ -24,7 +24,7 @@ import images as IM, render_shade as RS, shade as SH, keys as K, legend3d as L3,
 import capkeys as CK
 from util import to_num
 
-VERSION = 'py-0.2.43 (2025-07-30.148)'
+VERSION = 'py-0.2.44 (2025-07-30.148)'
 
 
 # ---------------------------------------------------------------- reporting
@@ -215,7 +215,7 @@ class Run:
         draw = (lambda f, rs, kx, ky, sx, sy: RS.draw_items(f, rs, kx, ky, SH.Params(cfg), shapes, sx, sy))
         img = IM.compose(cfg, IM.load(base), IM.load(overlay) if overlay else None, box, pr, pb, shadow,
                          keys or None, rings or None, draw)
-        IM.save(img, out)
+        IM.save(IM.t5_finish(cfg, img, out), out)           # v0.2.44 (.215): T5 fit / darken
 
     def mirror_layer(self, L, m, layout, warn, raw_dir, box, pr, pb, tag, cm=None):
         """MirrorLayer: <N>m.png from the source with the layer's keys swapped."""
@@ -601,7 +601,7 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
     el = time.time() - t0
     fgd = cfg.out_dir('foreground') + os.sep
     line = (f"{label or cfg.lay_name}: {total} images" + (f' + {mir_n} mirrored layer(s)' if mir_n else '')
-            + f' in {run_time(el)}' + ('' if all_run else ' ' + wtxt) + f', {cw + pr} x {ch + pb} px, {fgd}')
+            + f' in {run_time(el)}' + ('' if all_run else ' ' + wtxt) + ', ' + (f"{cfg.palette['target'][0]} x {cfg.palette['target'][1]}" if (cfg.palette and cfg.palette.get('target')) else f'{cw + pr} x {ch + pb}') + f' px, {fgd}')
     if cs_info:
         line += '\n    cheat sheet ' + S.cs_img_out(cfg)
     if es_info:                                      # v0.2.43 (.214)
@@ -610,13 +610,16 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
         line += f'\n    backup of {bak_n} layer(s): {bak_zip}'
     line += ''.join('\n    - ' + w for w in warn)
     style_changed = style_now != style_was
+    t5 = cfg.palette.get('target') if cfg.palette else None   # v0.2.44 (.215): written at the T5 size
+    size_txt = (f'{t5[0]} x {t5[1]} px (e-ink T5; drawn at {cw + pr} x {ch + pb}, backgrounds '
+                f'{cfg.palette["darken"]} % darker)' if t5 else f'{cw + pr} x {ch + pb} px')
     msg = (f'Time: {run_time(el)} {wtxt}\nLayout {cfg.lay_name}, key style {LY.render_style_name(style_now)}'
            + (' - its settings changed; layers not exported yet stay marked' if style_changed else '')
            + '\nShadow: foreground' + (' and background' if cfg.sh_on_bg else ' only')
            + (' - changed, every background re-composited' if bg_sh_now != bg_sh_was else '')
            + (', full-key shadows' if cfg.sh_fullkeys else '')
            + (' (new: every layer re-composited)' if fk_now != fk_was else '') + '\n\n'
-           + f'{total} images written at {cw + pr} x {ch + pb} px'
+           + f'{total} images written at {size_txt}'
            + (f', plus {mir_n} mirrored layer(s) (<N>m.png)' if mir_n else '') + '.\n\n'
            + f'Artwork sits flush at 0,0 - padding is {pr} px right and {pb} px bottom, where the shadow falls.\n\n'
            + cfg.out_dir('background') + os.sep + '\n' + fgd

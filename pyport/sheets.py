@@ -205,7 +205,7 @@ def render_legend(cfg, ctx, src, export, raw_dir, box, pad_r, pad_b, version, fo
         except OSError:
             pass
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    IM.save(IM.compose(cfg, IM.load(raw), None, box, pad_r, pad_b), out)
+    IM.save(IM.t5_finish(cfg, IM.compose(cfg, IM.load(raw), None, box, pad_r, pad_b), out), out)   # v0.2.44
     cfg.ini.write(canv, cache_sec, 'legendcanvas')
     return out
 

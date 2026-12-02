@@ -9,7 +9,7 @@ half, CompositingQuality HighQuality, AntiAlias):
 - a hard clip (SetClipPath) takes the pixels whose centre is inside the path.
 Images are uint8 RGBA arrays (straight alpha) between steps, as GDI+'s
 32bppARGB bitmaps are."""
-import math
+import math, os
 import numpy as np, cv2
 from PIL import Image
 import model as M
@@ -23,6 +23,38 @@ GRP_W, GRP_H, FRAME_PAD = M.GRP_W, M.GRP_H, M.FRAME_PAD
 # ------------------------------------------------------------- GDI+ basics
 def load(path):
     return np.asarray(Image.open(path).convert('RGBA')).copy()
+
+
+def t5_finish(cfg, img, out):
+    """v0.2.44 (.215): a palette with a target size (e-ink T5): a background (its folder) darkened by
+    PalDarken % (RGB x (1 - d), alpha kept), then every layer image fitted into the target (960 x 540),
+    centred, aspect kept, resampled on premultiplied alpha (INTER_AREA).  Unchanged otherwise."""
+    p = getattr(cfg, 'palette', None)
+    if not p or not p.get('target'):
+        return img
+    import cv2
+    img = np.ascontiguousarray(img)
+    bgd = os.path.normcase(os.path.abspath(cfg.out_dir('background')))
+    if os.path.normcase(os.path.abspath(os.path.dirname(out))) == bgd and p['darken']:
+        k = 1 - p['darken'] / 100
+        img = img.copy()
+        img[..., :3] = np.floor(img[..., :3].astype(np.float32) * k + 0.5).clip(0, 255).astype(np.uint8)
+    tw, th = p['target']
+    h, w = img.shape[:2]
+    s = min(tw / w, th / h)
+    nw, nh = max(1, int(math.floor(w * s + 0.5))), max(1, int(math.floor(h * s + 0.5)))   # Round() as the script's
+    f = img.astype(np.float32)
+    a = f[..., 3:4] / 255
+    pm = np.concatenate([f[..., :3] * a, f[..., 3:4]], axis=2)
+    r = cv2.resize(pm, (nw, nh), interpolation=cv2.INTER_AREA)
+    ra = r[..., 3:4]
+    rgb = np.where(ra > 0, r[..., :3] * 255 / np.maximum(ra, 1e-6), 0)
+    small = np.concatenate([rgb, ra], axis=2)
+    small = np.floor(small + 0.5).clip(0, 255).astype(np.uint8)
+    canvas = np.zeros((th, tw, 4), np.uint8)
+    x0, y0 = (tw - nw) // 2, (th - nh) // 2
+    canvas[y0:y0 + nh, x0:x0 + nw] = small
+    return canvas
 
 
 def save(img, path):
