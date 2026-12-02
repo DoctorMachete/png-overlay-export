@@ -41,7 +41,8 @@ def t5_finish(cfg, img, out):
         img[..., :3] = np.floor(img[..., :3].astype(np.float32) * k + 0.5).clip(0, 255).astype(np.uint8)
     tw, th = p['target']
     h, w = img.shape[:2]
-    s = min(tw / w, th / h)
+    aw = max(1, tw - 2 * p.get('sidepad', 0))           # v0.2.45: the side padding left free
+    s = min(aw / w, th / h)
     nw, nh = max(1, int(math.floor(w * s + 0.5))), max(1, int(math.floor(h * s + 0.5)))   # Round() as the script's
     f = img.astype(np.float32)
     a = f[..., 3:4] / 255
@@ -261,6 +262,9 @@ def shadow_offset(cfg):
 
 def shadow_pad(cfg):
     dx, dy = shadow_offset(cfg)
+    p = getattr(cfg, 'palette', None)
+    if p and p.get('target') and cfg.sh_opacity <= 0:   # v0.2.45: T5 without a shadow - no margin
+        return 0, 0
     return max(0, math.ceil(dx + 3 * cfg.sh_blur)), max(0, math.ceil(dy + 3 * cfg.sh_blur))
 
 

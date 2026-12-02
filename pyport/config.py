@@ -25,7 +25,7 @@ LAY_DEF = {"TextUp": "0",
            "RenderKeyText": "", "RenderRings": "1", "RenderAO": "0",
            # v0.2.37 (.207): screen palettes (draw.io layouts) and the layout's own shadow opacity
            "Palette": "", "PalText": "", "PalTitle": "", "PalInk": "", "PalPaper": "", "PalBorder": "",
-           "PalBorderWidth": "", "PalRoles": "", "PalBorders": "", "PalDarken": "", "ShadowOpacity": ""}
+           "PalBorderWidth": "", "PalRoles": "", "PalBorders": "", "PalDarken": "", "PalSidePad": "", "ShadowOpacity": ""}
 LAY_GROUPS = [
     ("textup", "drawio caps render", ["TextUp"]),
     ("caps", "caps render", ["CapEdgeOnTop", "CapDish", "CapDishVariation", "CapLegendShape", "CapGlass",
@@ -39,7 +39,7 @@ LAY_GROUPS = [
                           "RenderKeyText", "RenderRings", "RenderAO"]),
     ("pos", "render", []),
     ("palette", "drawio", ["Palette", "PalText", "PalTitle", "PalInk", "PalPaper", "PalBorder", "PalBorderWidth",
-                           "PalRoles", "PalBorders", "PalDarken"]),
+                           "PalRoles", "PalBorders", "PalDarken", "PalSidePad"]),
     ("shadow", "drawio caps render", ["ShadowOpacity"])]
 
 
@@ -137,6 +137,7 @@ class Cfg:
         # v0.2.42 (.213): every layout cropped to the same fixed canvas (the whole export frame), so all
         # PNGs have one size and the board sits at the same pixels in every layout
         self.fixed_canvas = r("export", "FixedCanvas", "0").strip() == "1"
+        self.fixed_canvas_ini = self.fixed_canvas        # v0.2.45: a T5 layout crops to its content (lay_apply)
         # v0.2.34 (.200): the page cache (pagecache.py); PageCache=0 off, PageCacheMB its size cap
         self.page_cache = r("export", "PageCache", "1").strip() != "0"
         self.page_cache_mb = max(50, int(first_num(r("export", "PageCacheMB", "1000"), 1000)))
