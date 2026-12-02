@@ -52,7 +52,7 @@ BORDER_STYLES = {
     'none': {'strokeColor': 'none'},
 }
 PAL_KEYS = ('Palette', 'PalText', 'PalTitle', 'PalInk', 'PalPaper', 'PalBorder', 'PalBorderWidth', 'PalRoles',
-            'PalBorders', 'PalDarken', 'PalSidePad')
+            'PalBorders', 'PalDarken', 'PalSidePad', 'PalShadow')
 
 
 def _hex(c):
@@ -85,6 +85,7 @@ def resolve(lay):
             p[f] = h
     dk = (lay.get('PalDarken') or '').strip()          # v0.2.44: the backgrounds' darkening, % (T5)
     p['darken'] = max(0, min(100, int(float(dk)))) if re.fullmatch(r'\d+(\.\d+)?', dk) else 40
+    p['shadow'] = (lay.get('PalShadow') or '').strip() == '1'   # v0.2.46: e-ink drop shadow
     sp = (lay.get('PalSidePad') or '').strip()         # v0.2.45: T5, px left free at each side (of 960)
     p['sidepad'] = max(0, min(100, int(float(sp)))) if re.fullmatch(r'\d+(\.\d+)?', sp) else 0
     bw = (lay.get('PalBorderWidth') or '').strip()
@@ -116,6 +117,10 @@ def sig(p):
     t5 = (':t%dx%d:d%d' % (p['target'] + (p['darken'],))) if p.get('target') else ''
     if p.get('target') and p['sidepad']:
         t5 += ':p%d' % p['sidepad']                    # v0.2.45
+    if p['name'] in ('eink', 'eink_t5') and p['shadow']:
+        t5 += ':sh1'                                    # v0.2.46
+    elif p['name'] == 'eink_t5':
+        t5 += ':ns'
     return ('/pal4:' + p['name'] + ':cb' + str(p['combo_bw']) + ':' + ','.join(p[k] for k in ('text', 'title', 'ink', 'paper', 'border'))
             + ':' + p['bw'] + ':' + roles + (':b' + bords if bords else '') + t5)
 

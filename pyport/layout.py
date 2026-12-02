@@ -155,6 +155,9 @@ def lay_apply(cfg, lay):
     cfg.palette = PAL.resolve(lay) if st == "drawio" else None
     cfg.sh_opacity_lay = cap_opt_num(lay.get("ShadowOpacity", ""), 0, 100)
     cfg.sh_opacity = to_num(cfg.sh_opacity_lay) if cfg.sh_opacity_lay != "" else cfg.sh_opacity_ini
+    if cfg.palette and cfg.palette["name"] in ("eink", "eink_t5"):    # v0.2.46 (.217): e-ink - shadow only by PalShadow
+        lo = to_num(cfg.sh_opacity_lay) if cfg.sh_opacity_lay != "" else 0
+        cfg.sh_opacity = (lo if lo > 0 else cfg.sh_opacity_ini) if cfg.palette["shadow"] else 0
     # v0.2.45 (.216): e-ink T5 is fitted to the layout's content, never to the whole frame
     cfg.fixed_canvas = cfg.fixed_canvas_ini and not (cfg.palette and cfg.palette.get("target"))
     return cfg
