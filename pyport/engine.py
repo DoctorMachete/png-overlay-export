@@ -24,7 +24,7 @@ import images as IM, render_shade as RS, shade as SH, keys as K, legend3d as L3,
 import capkeys as CK
 from util import to_num
 
-VERSION = 'py-0.2.46 (2025-07-30.148)'
+VERSION = 'py-0.2.47 (2025-07-30.148)'
 
 
 # ---------------------------------------------------------------- reporting
@@ -601,7 +601,7 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
     el = time.time() - t0
     fgd = cfg.out_dir('foreground') + os.sep
     line = (f"{label or cfg.lay_name}: {total} images" + (f' + {mir_n} mirrored layer(s)' if mir_n else '')
-            + f' in {run_time(el)}' + ('' if all_run else ' ' + wtxt) + ', ' + (f"{cfg.palette['target'][0]} x {cfg.palette['target'][1]}" if (cfg.palette and cfg.palette.get('target')) else f'{cw + pr} x {ch + pb}') + f' px, {fgd}')
+            + f' in {run_time(el)}' + ('' if all_run else ' ' + wtxt) + ', ' + ('%d x %d' % IM.t5_size(cfg.palette, cw + pr, ch + pb)[:2] if (cfg.palette and cfg.palette.get('target')) else f'{cw + pr} x {ch + pb}') + f' px, {fgd}')
     if cs_info:
         line += '\n    cheat sheet ' + S.cs_img_out(cfg)
     if es_info:                                      # v0.2.43 (.214)
@@ -611,6 +611,7 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
     line += ''.join('\n    - ' + w for w in warn)
     style_changed = style_now != style_was
     t5 = cfg.palette.get('target') if cfg.palette else None   # v0.2.44 (.215): written at the T5 size
+    t5 = IM.t5_size(cfg.palette, cw + pr, ch + pb) if t5 else None     # v0.2.47: 960 x the drawing's height
     size_txt = (f'{t5[0]} x {t5[1]} px (e-ink T5; drawn at {cw + pr} x {ch + pb}, backgrounds '
                 f'{cfg.palette["darken"]} % darker)' if t5 else f'{cw + pr} x {ch + pb} px')
     msg = (f'Time: {run_time(el)} {wtxt}\nLayout {cfg.lay_name}, key style {LY.render_style_name(style_now)}'

@@ -25,6 +25,17 @@ def load(path):
     return np.asarray(Image.open(path).convert('RGBA')).copy()
 
 
+def t5_size(p, w, h):
+    """v0.2.47 (.218): the T5 fit of a w x h image: (canvas w, canvas h, drawn w, drawn h).  The
+    width is the target's (960, less the side padding for the drawing); the height is what the
+    drawing needs (no transparent band above or below), at most the target's (540)."""
+    tw, th = p['target']
+    aw = max(1, tw - 2 * p.get('sidepad', 0))
+    s = min(aw / w, th / h)
+    nw, nh = max(1, int(math.floor(w * s + 0.5))), max(1, int(math.floor(h * s + 0.5)))   # Round() as the script's
+    return tw, nh, nw, nh
+
+
 def t5_finish(cfg, img, out):
     """v0.2.44 (.215): a palette with a target size (e-ink T5): a background (its folder) darkened by
     PalDarken % (RGB x (1 - d), alpha kept), then every layer image fitted into the target (960 x 540),
@@ -39,11 +50,8 @@ def t5_finish(cfg, img, out):
         k = 1 - p['darken'] / 100
         img = img.copy()
         img[..., :3] = np.floor(img[..., :3].astype(np.float32) * k + 0.5).clip(0, 255).astype(np.uint8)
-    tw, th = p['target']
     h, w = img.shape[:2]
-    aw = max(1, tw - 2 * p.get('sidepad', 0))           # v0.2.45: the side padding left free
-    s = min(aw / w, th / h)
-    nw, nh = max(1, int(math.floor(w * s + 0.5))), max(1, int(math.floor(h * s + 0.5)))   # Round() as the script's
+    tw, th, nw, nh = t5_size(p, w, h)                   # v0.2.47: 960 wide, as tall as the drawing
     f = img.astype(np.float32)
     a = f[..., 3:4] / 255
     pm = np.concatenate([f[..., :3] * a, f[..., 3:4]], axis=2)
@@ -53,7 +61,7 @@ def t5_finish(cfg, img, out):
     small = np.concatenate([rgb, ra], axis=2)
     small = np.floor(small + 0.5).clip(0, 255).astype(np.uint8)
     canvas = np.zeros((th, tw, 4), np.uint8)
-    x0, y0 = (tw - nw) // 2, (th - nh) // 2
+    x0, y0 = (tw - nw) // 2, 0
     canvas[y0:y0 + nh, x0:x0 + nw] = small
     return canvas
 

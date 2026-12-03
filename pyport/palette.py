@@ -114,7 +114,7 @@ def sig(p):
         return ''
     roles = ','.join(k + ':' + f + ('/' + b if b else '') for k, (f, b) in sorted(p['roles'].items()))
     bords = ','.join(k + '=' + v for k, v in sorted(p['borders'].items()) if v != 'solid')
-    t5 = (':t%dx%d:d%d' % (p['target'] + (p['darken'],))) if p.get('target') else ''
+    t5 = (':t%dx%d:d%d:fh' % (p['target'] + (p['darken'],))) if p.get('target') else ''   # v0.2.47 :fh, free height
     if p.get('target') and p['sidepad']:
         t5 += ':p%d' % p['sidepad']                    # v0.2.45
     if p['name'] in ('eink', 'eink_t5') and p['shadow']:
