@@ -24,7 +24,7 @@ import images as IM, render_shade as RS, shade as SH, keys as K, legend3d as L3,
 import capkeys as CK
 from util import to_num
 
-VERSION = 'py-0.2.47 (2025-07-30.148)'
+VERSION = 'py-0.2.48 (2025-07-30.148)'
 
 
 # ---------------------------------------------------------------- reporting
@@ -608,6 +608,12 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
         line += '\n    extended sheet ' + S.es_img_out(cfg)
     if bak_zip:
         line += f'\n    backup of {bak_n} layer(s): {bak_zip}'
+    t5cut = ''                                        # v0.2.48 (.219): the T5 crop's top against the full frame
+    if cfg.palette and cfg.palette.get('target'):
+        tz = IM.t5_size(cfg.palette, cw + pr, ch + pb)
+        t5cut = ('Cut from the top: %d px at the T5 size (%d px of the full export frame at the '
+                 'regular size)' % (math.floor(box['y1'] * tz[2] / (cw + pr) + 0.5), box['y1']))
+        line += '\n    ' + t5cut
     line += ''.join('\n    - ' + w for w in warn)
     style_changed = style_now != style_was
     t5 = cfg.palette.get('target') if cfg.palette else None   # v0.2.44 (.215): written at the T5 size
@@ -622,6 +628,7 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
            + (' (new: every layer re-composited)' if fk_now != fk_was else '') + '\n\n'
            + f'{total} images written at {size_txt}'
            + (f', plus {mir_n} mirrored layer(s) (<N>m.png)' if mir_n else '') + '.\n\n'
+           + (t5cut + '.\n\n' if t5cut else '')
            + f'Artwork sits flush at 0,0 - padding is {pr} px right and {pb} px bottom, where the shadow falls.\n\n'
            + cfg.out_dir('background') + os.sep + '\n' + fgd
            + (f'\n{ta_dir}{os.sep}   (Nb.png / Nf.png to check overlap)' if cfg.debug_export
