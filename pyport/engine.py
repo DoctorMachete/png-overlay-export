@@ -24,7 +24,7 @@ import images as IM, render_shade as RS, shade as SH, keys as K, legend3d as L3,
 import capkeys as CK
 from util import to_num
 
-VERSION = 'py-0.2.48 (2025-07-30.148)'
+VERSION = 'py-0.2.49 (2025-07-30.148)'
 
 
 # ---------------------------------------------------------------- reporting
@@ -611,8 +611,10 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
     t5cut = ''                                        # v0.2.48 (.219): the T5 crop's top against the full frame
     if cfg.palette and cfg.palette.get('target'):
         tz = IM.t5_size(cfg.palette, cw + pr, ch + pb)
-        t5cut = ('Cut from the top: %d px at the T5 size (%d px of the full export frame at the '
-                 'regular size)' % (math.floor(box['y1'] * tz[2] / (cw + pr) + 0.5), box['y1']))
+        k5 = tz[2] / (cw + pr)                        # v0.2.49 (.220): the left cut too
+        t5cut = ('Cut from the top: %d px, from the left: %d px at the T5 size (%d / %d px of the full '
+                 'export frame at the regular size)' % (math.floor(box['y1'] * k5 + 0.5), math.floor(box['x1'] * k5 + 0.5),
+                                                       box['y1'], box['x1']))
         line += '\n    ' + t5cut
     line += ''.join('\n    - ' + w for w in warn)
     style_changed = style_now != style_was
