@@ -70,6 +70,35 @@ def save(img, path):
     Image.fromarray(img, 'RGBA').save(path)
 
 
+def grey4(img):
+    """v0.2.50 (.221): an image in 4 greys and 4 alpha levels (0 / 85 / 170 / 255): grey = luma
+    0.299 R + 0.587 G + 0.114 B, each rounded to the nearest level; a transparent pixel is black."""
+    f = img.astype(np.float32)
+    g = np.floor(0.299 * f[..., 0] + 0.587 * f[..., 1] + 0.114 * f[..., 2] + 0.5)
+    gi = np.floor(g / 85 + 0.5).clip(0, 3).astype(np.uint8)
+    ai = np.floor(f[..., 3] / 85 + 0.5).clip(0, 3).astype(np.uint8)
+    gi[ai == 0] = 0
+    return gi, ai
+
+
+def t5_save(cfg, img, out):
+    """v0.2.50 (.221): an e-ink T5 layer image finished (t5_finish) and saved; with PalGrey4 as a
+    4-bit palette PNG of 16 entries (4 greys x 4 alpha levels, tRNS), else RGBA as before."""
+    img = t5_finish(cfg, img, out)
+    p = getattr(cfg, 'palette', None)
+    if not (p and p.get('target') and p.get('grey4')):
+        return save(img, out)
+    gi, ai = grey4(img)
+    im = Image.fromarray(gi * 4 + ai, 'P')
+    pal, tr = [], []
+    for g in range(4):
+        for a in range(4):
+            pal += [g * 85] * 3
+            tr.append(a * 85)
+    im.putpalette(pal)
+    im.save(out, bits=4, transparency=bytes(tr))
+
+
 def draw_on_empty(img):
     """Gdip.Draw of img 1:1 onto a new (transparent) bitmap."""
     a = img[..., 3]

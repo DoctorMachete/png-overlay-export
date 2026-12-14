@@ -24,7 +24,7 @@ import images as IM, render_shade as RS, shade as SH, keys as K, legend3d as L3,
 import capkeys as CK
 from util import to_num
 
-VERSION = 'py-0.2.49 (2025-07-30.148)'
+VERSION = 'py-0.2.50 (2025-07-30.148)'
 
 
 # ---------------------------------------------------------------- reporting
@@ -215,7 +215,7 @@ class Run:
         draw = (lambda f, rs, kx, ky, sx, sy: RS.draw_items(f, rs, kx, ky, SH.Params(cfg), shapes, sx, sy))
         img = IM.compose(cfg, IM.load(base), IM.load(overlay) if overlay else None, box, pr, pb, shadow,
                          keys or None, rings or None, draw)
-        IM.save(IM.t5_finish(cfg, img, out), out)           # v0.2.44 (.215): T5 fit / darken
+        IM.t5_save(cfg, img, out)                           # v0.2.44 (.215): T5 fit / darken; v0.2.50: 4 greys
 
     def mirror_layer(self, L, m, layout, warn, raw_dir, box, pr, pb, tag, cm=None):
         """MirrorLayer: <N>m.png from the source with the layer's keys swapped."""
