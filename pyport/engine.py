@@ -24,7 +24,7 @@ import images as IM, render_shade as RS, shade as SH, keys as K, legend3d as L3,
 import capkeys as CK
 from util import to_num
 
-VERSION = 'py-0.2.50 (2025-07-30.148)'
+VERSION = 'py-0.2.51 (2025-07-30.148)'
 
 
 # ---------------------------------------------------------------- reporting
@@ -616,6 +616,13 @@ def export(cfg, shapes, export_fn, ui, selected, recomp_all=False, all_run=False
                  'export frame at the regular size)' % (math.floor(box['y1'] * k5 + 0.5), math.floor(box['x1'] * k5 + 0.5),
                                                        box['y1'], box['x1']))
         line += '\n    ' + t5cut
+        if cfg.palette.get('grey4'):                  # v0.2.51 (.222): the T5 brief's check of every file
+            g4n, g4bad = IM.grey4_check(cfg, tz[:2])
+            t5cut += ('.\n4 greys: %d file(s) checked, all OK' % g4n if not g4bad else
+                      '.\n4 greys: %d of %d file(s) FAILED the check (re-export them):\n  ' % (len(g4bad), g4n)
+                      + '\n  '.join(g4bad[:12]) + ('\n  ...' if len(g4bad) > 12 else ''))
+            line += ('\n    4 greys: %d file(s) checked, all OK' % g4n if not g4bad
+                     else '\n    - 4 greys: %d of %d file(s) failed the check' % (len(g4bad), g4n))
     line += ''.join('\n    - ' + w for w in warn)
     style_changed = style_now != style_was
     t5 = cfg.palette.get('target') if cfg.palette else None   # v0.2.44 (.215): written at the T5 size

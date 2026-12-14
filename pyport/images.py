@@ -72,13 +72,68 @@ def save(img, path):
 
 def grey4(img):
     """v0.2.50 (.221): an image in 4 greys and 4 alpha levels (0 / 85 / 170 / 255): grey = luma
-    0.299 R + 0.587 G + 0.114 B, each rounded to the nearest level; a transparent pixel is black."""
+    0.299 R + 0.587 G + 0.114 B, each rounded to the nearest level; a transparent pixel is white
+    (v0.2.51, the T5 brief: grey 255 where alpha rounds to 0)."""
     f = img.astype(np.float32)
     g = np.floor(0.299 * f[..., 0] + 0.587 * f[..., 1] + 0.114 * f[..., 2] + 0.5)
     gi = np.floor(g / 85 + 0.5).clip(0, 3).astype(np.uint8)
     ai = np.floor(f[..., 3] / 85 + 0.5).clip(0, 3).astype(np.uint8)
-    gi[ai == 0] = 0
+    gi[ai == 0] = 3
     return gi, ai
+
+
+G4_LEVELS = (0, 85, 170, 255)
+
+
+def grey4_check(cfg, size):
+    """v0.2.51 (.222): the T5 brief's check of a 4-grey style: every PNG in its background /
+    foreground folders decoded back - palette PNG (colour type 3, bit depth <= 4, <= 16 pure-grey
+    entries, alpha from tRNS), no gAMA / iCCP / sRGB / cHRM, not interlaced, every pixel's grey and
+    alpha in 0 / 85 / 170 / 255, the T5 size.  Returns (files checked, ['file: why', ...])."""
+    import struct, glob
+    bad, n = [], 0
+    lv = np.array(G4_LEVELS)
+    for kind in ('background', 'foreground'):
+        for f in sorted(glob.glob(os.path.join(cfg.out_dir(kind), '*.png'))):
+            n += 1
+            name = os.path.basename(os.path.dirname(f)) + os.sep + os.path.basename(f)
+            why = []
+            try:
+                b = open(f, 'rb').read()
+                w, h, bd, ct, _, _, il = struct.unpack('>IIBBBBB', b[16:29])
+                i, chunks, plte, trns = 8, [], b'', b''
+                while i + 8 <= len(b):
+                    ln = struct.unpack('>I', b[i:i + 4])[0]
+                    t = b[i + 4:i + 8]
+                    chunks.append(t)
+                    if t == b'PLTE':
+                        plte = b[i + 8:i + 8 + ln]
+                    elif t == b'tRNS':
+                        trns = b[i + 8:i + 8 + ln]
+                    i += 12 + ln
+                if ct != 3 or bd > 4:
+                    why.append('not a palette PNG of bit depth 1-4 (type %d, depth %d)' % (ct, bd))
+                if il:
+                    why.append('interlaced')
+                odd = [t.decode('latin-1') for t in chunks if t in (b'gAMA', b'iCCP', b'sRGB', b'cHRM')]
+                if odd:
+                    why.append('has ' + ', '.join(odd))
+                ent = [tuple(plte[k:k + 3]) for k in range(0, len(plte), 3)]
+                pairs = [e + (trns[k] if k < len(trns) else 255,) for k, e in enumerate(ent)]   # grey + alpha
+                if len(ent) > 16 or len(set(pairs)) != len(pairs) or any(not (r == g == bb and r in G4_LEVELS) for r, g, bb in ent):
+                    why.append('palette not <= 16 different pure greys of the 4 levels')
+                if any(a not in G4_LEVELS for a in trns):
+                    why.append('tRNS alpha outside the 4 levels')
+                px = np.asarray(Image.open(f).convert('RGBA'))
+                if (w, h) != tuple(size):
+                    why.append('%d x %d, not %d x %d' % (w, h, size[0], size[1]))
+                if not (np.isin(px, lv).all() and (px[..., 0] == px[..., 1]).all() and (px[..., 1] == px[..., 2]).all()):
+                    why.append('pixel values outside the 4 levels')
+            except Exception as e:                       # noqa: BLE001
+                why.append('unreadable (%s)' % e)
+            if why:
+                bad.append(name + ': ' + '; '.join(why))
+    return n, bad
 
 
 def t5_save(cfg, img, out):
