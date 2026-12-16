@@ -27,6 +27,14 @@ def is_ignorable_cp(cp):
     return 0x200B <= cp <= 0x200F or 0x2060 <= cp <= 0x2064 or 0xFE00 <= cp <= 0xFE0F or cp == 0xFEFF
 
 
+# the script's own symbol stack (its default; FontOverride is added to it)
+STACKS = 'Segoe UI Symbol,Segoe UI Historic,Segoe UI Emoji,Cambria Math,Segoe UI'
+
+
+def _name_key(f):
+    return f.strip(' \t\'"').lower()
+
+
 class Fonts:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -36,6 +44,31 @@ class Fonts:
 
     def fix_family(self):
         return self.cfg.font_over
+
+    def is_fix_family(self, fam):
+        """IsFixFamily: the symbol stack, alone or behind a font the user chose."""
+        fix = self.fix_family()
+        return fam == fix or fam.endswith(',' + fix)
+
+    def font_own(self, fam):
+        """FontOwn (.223): the font the user gave the cell, or '' when fontFamily is only the
+        base font (or Arial) or a symbol stack the script wrote; a stack behind a chosen font
+        is cut off."""
+        known = {_name_key(f) for f in (STACKS + ',' + self.cfg.font_over).split(',')}
+        names = [f.strip() for f in fam.split(',') if f.strip()]
+        if not names:
+            return ''
+        k, over = _name_key(names[0]), _name_key(self.cfg.font_over)
+        if k in (_name_key(self.cfg.font_base), 'helvetica', 'arial'):
+            return ''
+        if k in known:                          # one such font alone can be a choice
+            return names[0] if len(names) == 1 and k != over else ''
+        n = len(names)
+        while n > 1 and _name_key(names[n - 1]) in known:
+            n -= 1
+        if len(names) - n < 2 and _name_key(names[-1]) != over:
+            n = len(names)                      # a single one behind it is the user's own
+        return ','.join(names[:n])
 
     def load_probe_cache(self, path):
         if not os.path.isfile(path):
@@ -97,12 +130,18 @@ class Fonts:
         if not st or c.font_over == '' or c.font_mode == 'off':
             return ''
         has = 'fontfamily=' in st.lower()          # AHK InStr ignores case
+        m = re.search(r'(?i)fontFamily=([^;]*)', st)
+        own = self.font_own(m.group(1)) if m else ''                 # .223
         if c.font_mode == 'all':
             want = c.font_over
             if not has and st.startswith('group;'):
                 return ''
         elif self.chars_needing_fallback(txt) != '':
             want = self.fix_family()
+            if own and ',' + own.lower() + ',' not in ',' + want.lower() + ',':
+                want = own + ',' + want                              # .223: behind the user's font
+        elif own:
+            want = own                                               # .223: the user's font stays
         elif has:
             want = c.font_base
         else:
@@ -141,7 +180,7 @@ class Fonts:
             if new:
                 c.set('style', new)
             cst = c.get('style')
-            if M.style_get(cst, 'html', '') == '1' and M.style_get(cst, 'fontFamily', '') == self.fix_family():
+            if M.style_get(cst, 'html', '') == '1' and self.is_fix_family(M.style_get(cst, 'fontFamily', '')):
                 v = c.get('value') or ''
                 if v:
                     nv = self.emoji_spans(v)
